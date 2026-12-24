@@ -51,6 +51,16 @@ spring:
     port: ${AIGC_RABBIT_PORT:5672}
     username: ${AIGC_RABBIT_USERNAME:guest}
     password: ${AIGC_RABBIT_PASSWORD:guest}
+    listener:
+      simple:
+        # 消费重试 3 次后拒绝，消息经 DLX 转入死信队列，避免无限重投
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1000
+          multiplier: 2
+          max-interval: 10000
   h2:
     console:
       # 公网部署不开放数据库控制台；本地排障时再通过环境变量显式开启
@@ -169,6 +179,7 @@ aigc:
     type: ${AIGC_MQ_TYPE:db}
     queue: aigc.task.dispatch
     dead-letter-queue: aigc.task.dispatch.dlq
+    dead-letter-exchange: aigc.task.dlx
   billing:
     # 会员到期或未配置时的兜底档位
     default-plan: FREE

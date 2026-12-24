@@ -72,7 +72,7 @@ WebSocket（握手校验 workspace 归属）
 | `payment_order` | order_no、product_type/code、product_snapshot、amount_cents、status、channel、third_party_trade_no、version | 订单与商品快照 |
 | `payment_notify_log` | order_no、channel、signature_valid、result | 回调排障，不记录密钥 |
 | `event_outbox` | event_id、aggregate_id、event_type、status、attempts | 事务 Outbox |
-| `event_inbox` | event_id、consumer | 消费幂等（预留扩展） |
+| `event_inbox` | event_id、consumer | RabbitMQ 消费幂等，`(event_id, consumer)` 唯一 |
 | `audit_log` | user_id、action、target_type/id、ip、detail | 审计 |
 
 ### 3.4 业务表归属
@@ -146,14 +146,17 @@ createShot（同一事务）
   ├─ reserve 积分 + 写流水
   └─ insert event_outbox(TASK_QUEUED)
 OutboxWorker（1s）
+  ├─ 回收超时 PROCESSING：回到 PENDING 或进入 DEAD
   ├─ PENDING → PROCESSING（CAS）
   ├─ 放入 TaskWakeupQueue
-  ├─ 可选：发布 RabbitMQ
+  ├─ 可选：发布 RabbitMQ（eventId + taskId）
   └─ PROCESSED / 失败重试 / 超过 8 次进入 DEAD
 ```
 
 - 默认 `AIGC_MQ_TYPE=db`：只依赖数据库，重启后未处理事件继续消费。
-- `AIGC_MQ_TYPE=rabbitmq`：同一 Outbox 通过 RabbitTemplate 发布，消费者放入同一唤醒队列；消息内容只有任务 ID。
+- `AIGC_MQ_TYPE=rabbitmq`：消费者通过 `event_inbox` 按 `(event_id, consumer)` 幂等去重后放入同一唤醒队列，同时兼容仅含任务 ID 的旧消息。
+- 消费最多尝试 3 次，重试间隔从 1 秒开始按 2 倍退避；最终拒绝后不重新进入原队列，由 DLX 转入持久化死信队列。
+- 进程中断导致事件滞留 `PROCESSING` 时，默认超过 60 秒由 `OutboxWorker` 回收，可通过 `aigc.mq.processing-timeout-seconds` 调整。
 - 调度仍保留数据库扫描兜底，消息丢失不会导致任务永久不执行。
 - 管理后台可查看 DEAD 事件并重投。
 

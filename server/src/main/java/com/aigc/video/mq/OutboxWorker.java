@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -24,9 +25,13 @@ public class OutboxWorker {
     private final TaskWakeupQueue wakeupQueue;
     private final ObjectProvider<RabbitTaskEventPublisher> rabbitPublisher;
 
+    @Value("${aigc.mq.processing-timeout-seconds:60}")
+    private long processingTimeoutSeconds;
+
     /** 周期扫描待投递事件，投递本地唤醒队列与 RabbitMQ，失败按指数退避重试。 */
     @Scheduled(initialDelay = 3000, fixedDelayString = "${aigc.mq.outbox-interval-ms:1000}")
     public void tick() {
+        recoverStaleProcessing();
         List<EventOutbox> events = outboxMapper.selectList(Wrappers.<EventOutbox>lambdaQuery()
                 .eq(EventOutbox::getStatus, EventOutbox.STATUS_PENDING)
                 .le(EventOutbox::getNextAttemptAt, LocalDateTime.now())
@@ -66,6 +71,28 @@ public class OutboxWorker {
                 log.warn("Outbox 处理失败 eventId={} attempts={}", event.getEventId(), attempts);
             }
         }
+    }
+
+    /** 回收进程中断后滞留在 PROCESSING 的事件：超限转死信，否则回到待投递重试。 */
+    private void recoverStaleProcessing() {
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime cutoff = now.minusSeconds(processingTimeoutSeconds);
+        outboxMapper.update(null, Wrappers.<EventOutbox>lambdaUpdate()
+                .eq(EventOutbox::getStatus, EventOutbox.STATUS_PROCESSING)
+                .lt(EventOutbox::getUpdatedAt, cutoff)
+                .ge(EventOutbox::getAttempts, MAX_ATTEMPTS - 1)
+                .setSql("attempts = attempts + 1")
+                .set(EventOutbox::getStatus, EventOutbox.STATUS_DEAD)
+                .set(EventOutbox::getLastError, "投递中断超过 " + processingTimeoutSeconds + " 秒，已转入死信")
+                .set(EventOutbox::getUpdatedAt, now));
+        outboxMapper.update(null, Wrappers.<EventOutbox>lambdaUpdate()
+                .eq(EventOutbox::getStatus, EventOutbox.STATUS_PROCESSING)
+                .lt(EventOutbox::getUpdatedAt, cutoff)
+                .lt(EventOutbox::getAttempts, MAX_ATTEMPTS - 1)
+                .setSql("attempts = attempts + 1")
+                .set(EventOutbox::getStatus, EventOutbox.STATUS_PENDING)
+                .set(EventOutbox::getNextAttemptAt, now)
+                .set(EventOutbox::getUpdatedAt, now));
     }
 
     private long backoff(int attempts) {

@@ -22,9 +22,11 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** 按本地并发配额提交任务，并轮询供应商状态。 */
 @Slf4j
@@ -103,24 +105,15 @@ public class TaskDispatcher {
                 .and(w -> w.isNull(GenerationTask::getNextPollAt).or().le(GenerationTask::getNextPollAt, now))
                 .orderByAsc(GenerationTask::getId)
                 .last("LIMIT " + CANDIDATE_BATCH));
-        // Outbox / RabbitMQ 唤醒的任务优先，其余仍按 DB 扫描兜底
-        java.util.Set<Long> hinted = wakeupQueue.drain();
-        if (!hinted.isEmpty()) {
-            java.util.Map<Long, GenerationTask> byId = new java.util.HashMap<>();
-            for (GenerationTask task : queued) {
-                byId.put(task.getId(), task);
-            }
-            queued.sort(java.util.Comparator
-                    .comparingInt((GenerationTask task) -> hinted.contains(task.getId()) ? 0 : 1)
-                    .thenComparing(GenerationTask::getId));
-        }
         Map<String, Integer> inFlight = currentInFlight();
         Map<Long, Integer> userInFlight = currentUserInFlight();
         Map<Long, Integer> userLimit = new HashMap<>();
-        // 高权重会员优先获得提交机会，避免低并发用户长期排队
-        queued.sort(java.util.Comparator
-                .comparingInt((GenerationTask task) -> planWeight(task.getUserId()))
-                .reversed()
+        // Outbox / RabbitMQ 唤醒的任务优先，其次按会员权重降序，避免低并发用户长期排队
+        Set<Long> hinted = wakeupQueue.drain();
+        queued.sort(Comparator
+                .comparingInt((GenerationTask task) -> hinted.contains(task.getId()) ? 0 : 1)
+                .thenComparing(Comparator.comparingInt((GenerationTask task) ->
+                        planWeight(task.getUserId())).reversed())
                 .thenComparing(GenerationTask::getId));
         int submitted = 0;
         for (GenerationTask task : queued) {
