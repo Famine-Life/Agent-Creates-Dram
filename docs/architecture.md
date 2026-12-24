@@ -304,7 +304,7 @@ generation_task n ── n canvas_image   （通过 task_image_ref，多对多�
 | `spring.data.redis.timeout/connect-timeout` | `800ms` | 快速失败并回退本地广播 |
 | `aigc.ai.providers.ark.text-models` | 6 个豆包 / DeepSeek / GLM 模型 ID | 脚本节点模型下拉选项，请求模型需在清单内 |
 | `aigc.ai.providers.ark.image-models` | Seedream 5.5 / 4.0 | AI 图片节点模型下拉选项 |
-| `aigc.ai.providers.ark.video-models` | Seedance 2.5 / 2.0 / 2.0 Fast | 视频模型及各自的比例、清晰度、时长范围 |
+| `aigc.ai.providers.ark.video-models` | Seedance 2.6 / 2.5 / 2.0 / 2.0 Fast | 视频模型及各自的比例、清晰度、时长范围 |
 | `aigc.ai.providers.openai.*` / `dashscope.*` | — | 示例平台；填入 `OPENAI_API_KEY` / `DASHSCOPE_API_KEY` 后自动启用 |
 | `spring.ai.mcp.server.sse-endpoint` | `/sse` | MCP SSE 端点 |
 | `spring.ai.mcp.server.sse-message-endpoint` | `/mcp/message` | MCP 消息端点 |

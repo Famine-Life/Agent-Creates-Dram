@@ -83,6 +83,18 @@ class ModelCatalogTest {
         assertEquals(5, model.defaultDuration());
     }
 
+    @Test
+    void resolvesSeedance26Capabilities() {
+        ModelCatalog.ResolvedModel model = catalog.resolve(ModelCatalog.Capability.VIDEO,
+                "ark/doubao-seedance-2-6-261215");
+        assertEquals("ark-video", model.protocol());
+        assertEquals(List.of("16:9", "9:16", "1:1", "4:3", "3:4", "21:9"), model.ratios());
+        assertEquals(List.of("720P", "1080P", "4K"), model.resolutions());
+        assertEquals(List.of(4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
+                22, 23, 24, 25, 26, 27, 28, 29, 30), model.durations());
+        assertEquals(5, model.defaultDuration());
+    }
+
     private static AiProperties properties() {
         AiProperties properties = new AiProperties();
         AiProperties.Defaults defaults = new AiProperties.Defaults();
@@ -104,6 +116,15 @@ class ModelCatalogTest {
         video.setDefaultDuration(5);
         ark.getVideoModels().add(video);
         ark.getVideoModels().add(model("doubao-seedance-2-0-fast-260128", "Seedance 2.0 Fast"));
+        AiProperties.Model seedance26 = model("doubao-seedance-2-6-261215", "Seedance 2.6");
+        seedance26.setRatios(List.of("16:9", "9:16", "1:1", "4:3", "3:4", "21:9"));
+        seedance26.setResolutions(List.of("720P", "1080P", "4K"));
+        seedance26.setDurations(List.of(4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
+                19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30));
+        seedance26.setDefaultRatio("16:9");
+        seedance26.setDefaultDuration(5);
+        seedance26.setWatermark(false);
+        ark.getVideoModels().add(seedance26);
 
         AiProperties.Provider openai = provider("OpenAI", "https://api.openai.com/v1", "");
         openai.getProtocols().put("text", "openai-compatible");
