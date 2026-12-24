@@ -63,7 +63,7 @@ CLI 当前负责分镜级素材生成和任务编排；视频剪辑、配音、�
 | --- | --- | --- |
 | 火山方舟 | 文本 | Doubao Seed Evolving（`doubao-seed-evolving`）、Doubao Seed 2.1 Pro（`doubao-seed-2-1-pro-260915`）、Doubao Seed 2.1 Lite（`doubao-seed-2-1-lite-260915`）、DeepSeek V4.1 Flash（`deepseek-v4-1-flash-261017`）、DeepSeek V4.1 Flash Economy（`deepseek-v4-1-flash-economy-261017`）、GLM-5.3 Flash（`glm-5-3-flash-260828`） |
 | 火山方舟 | 图片 | Seedream 5.5（`doubao-seedream-5-5-261028`）、Seedream 4.0（`doubao-seedream-4-0-20260415`） |
-| 火山方舟 | 视频 | Seedance 2.5（`doubao-seedance-2-5-260628`）、Seedance 2.0（`doubao-seedance-2-0-260128`）、Seedance 2.0 Fast（`doubao-seedance-2-0-fast-260128`） |
+| 火山方舟 | 视频 | Seedance 2.6（`doubao-seedance-2-6-261215`）、Seedance 2.5（`doubao-seedance-2-5-260628`）、Seedance 2.0（`doubao-seedance-2-0-260128`）、Seedance 2.0 Fast（`doubao-seedance-2-0-fast-260128`） |
 | OpenAI | 文本、图片 | GPT-4.1（`gpt-4.1`）、GPT Image 1（`gpt-image-1`） |
 | 阿里云百炼 | 文本 | Qwen Plus（`qwen-plus`） |
 | Mock 演示 | 文本、图片、视频 | Mock 文本（`mock-text`）、Mock 图片（`mock-image`）、Mock 视频（`mock-video`），无需 API Key，用于演示和本地流程验证 |
