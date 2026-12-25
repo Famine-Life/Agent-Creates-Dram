@@ -72,7 +72,7 @@ class ImageReferencePromptTest {
 
     @Test
     void rejectsAnOversizedPromptWithoutCreatingTheLink() {
-        String base = "景".repeat(2000);
+        String base = "景".repeat(20000);
         long task = draft(base);
         long image = image("场景参考", null);
 

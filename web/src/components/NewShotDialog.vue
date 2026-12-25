@@ -174,7 +174,7 @@ async function submit() {
       </div>
 
       <footer class="dialog-foot">
-        <span class="muted">{{ form.prompt.length }} / 2000</span>
+        <span class="muted">{{ form.prompt.length }} / 20000</span>
         <div class="row">
           <button class="btn ghost" @click="emit('close')">取消</button>
           <button class="btn primary" :disabled="saving" @click="submit">
