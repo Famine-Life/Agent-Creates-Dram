@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Handle, Position } from '@vue-flow/core'
 import {
   state,
@@ -35,6 +35,21 @@ const hovering = ref(false)
 const captureMenuOpen = ref(false)
 const capturingFrame = ref(false)
 const task = computed(() => props.data.task)
+/**
+ * 编辑框草稿：未点「生成」时也保留用户输入。
+ * 服务端广播会让 task.prompt 回到已保存值，若直接绑定提示词就会把未提交内容冲掉。
+ */
+const promptDraft = ref(task.value.prompt || '')
+let lastServerPrompt = task.value.prompt || ''
+watch(
+  () => task.value.prompt,
+  (value) => {
+    const next = value || ''
+    // 草稿仍与上一次服务端值一致，说明本地没有未提交修改，跟随更新
+    if (promptDraft.value === lastServerPrompt) promptDraft.value = next
+    lastServerPrompt = next
+  }
+)
 const status = computed(() => statusOf(task.value))
 const errorMessage = computed(() => formatErrorMessage(task.value.errorMsg))
 const active = computed(() => ['RECEIVED', 'QUEUED', 'SUBMITTING', 'SUBMITTED', 'PROVIDER_QUEUED', 'RUNNING'].includes(task.value.status))
@@ -144,17 +159,24 @@ function playInline(e) {
 async function onSubmitPrompt(text) {
   saving.value = true
   try {
-    await savePrompt(task.value.id, text, {
+    const node = await savePrompt(task.value.id, text, {
       model: model.value,
       ratio: ratio.value,
       duration: duration.value,
       resolution: resolution.value
     })
+    promptDraft.value = node?.prompt ?? text
+    lastServerPrompt = promptDraft.value
   } catch (e) {
     toast(`保存失败：${e.message}`)
   } finally {
     saving.value = false
   }
+}
+
+/** 记录编辑框里的实时内容，未提交也不会被服务端回填覆盖 */
+function onPromptDraft(text) {
+  promptDraft.value = text || ''
 }
 
 function onRetry() {
@@ -376,7 +398,7 @@ onBeforeUnmount(() => {
 
     <PromptEditor
       v-if="editorVisible"
-      :prompt="task.prompt"
+      :prompt="promptDraft"
       :images="linkedImages"
       :all-images="linkedImages"
       empty-images-text="暂无已连线图片，请先将图片连接到当前镜头"
@@ -394,6 +416,7 @@ onBeforeUnmount(() => {
       submit-label="生成"
       placeholder="描述画面内容、镜头运动、光线氛围…输入 @ 引用图片"
       @submit="onSubmitPrompt"
+      @update:prompt="onPromptDraft"
       @update:model-value="onModelChange"
       @update:ratio="saveSettings({ ratio: $event })"
       @update:duration="saveSettings({ duration: Number($event) })"

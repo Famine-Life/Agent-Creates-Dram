@@ -50,7 +50,7 @@ public class McpShotTools {
             description = "把单个分镜/镜头提示词推送到视频画布并创建视频生成节点（传 draft=true 时只建草稿不生成）。"
                     + "可传参考图公网 URL 或已上传到系统的图片 ID，提示词里用 @图片1 引用第一张图。")
     public JsonNode pushShot(
-            @ToolParam(description = "视频提示词，必填，最多 2000 字") String prompt,
+            @ToolParam(description = "视频提示词，必填，最多 20000 字") String prompt,
             @ToolParam(required = false, description = "镜头标题，不传则自动生成") String title,
             @ToolParam(required = false, description = "分组名，同组镜头在画布上横排显示") String groupId,
             @ToolParam(required = false, description = "组内镜号，从 1 开始，不传则自动递增") Integer shotIndex,
@@ -97,7 +97,7 @@ public class McpShotTools {
             description = "修改已有镜头的提示词和生成参数；regenerate=true（默认）会立即重新提交生成，false 只保存。")
     public JsonNode updateShotPrompt(
             @ToolParam(description = "镜头任务 ID") Long taskId,
-            @ToolParam(description = "新提示词，最多 2000 字") String prompt,
+            @ToolParam(description = "新提示词，最多 20000 字") String prompt,
             @ToolParam(required = false, description = "视频模型，形如 ark/doubao-seedance-2-0-260128") String model,
             @ToolParam(required = false, description = "画面比例，如 16:9") String ratio,
             @ToolParam(required = false, description = "时长（秒）") Integer duration,

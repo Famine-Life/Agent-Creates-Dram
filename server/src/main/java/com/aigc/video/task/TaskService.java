@@ -68,7 +68,8 @@ public class TaskService {
     private int maxQueuedTasks;
 
     public static final String DEFAULT_GROUP = "默认分组";
-    private static final int MAX_PROMPT_LENGTH = 2000;
+    // 对齐 LibTV 平台的提示词上限（2 万字符）；具体模型能接受的长度由其自身决定
+    private static final int MAX_PROMPT_LENGTH = 20000;
     private static final int MAX_DEFAULT_IMAGE_DESCRIPTION = 160;
 
     private static final double IMAGE_W = 148;
@@ -126,7 +127,7 @@ public class TaskService {
         boolean draft = Boolean.TRUE.equals(request.draft())
                 || request.prompt() == null || request.prompt().isBlank();
         if (!draft && request.prompt().length() > MAX_PROMPT_LENGTH) {
-            throw new BadRequestException("提示词不能超过 2000 字");
+            throw new BadRequestException("提示词不能超过 " + MAX_PROMPT_LENGTH + " 字");
         }
         Canvas canvas = requireCanvas(workspaceId);
         String groupId = normalizeGroup(request.groupId());
@@ -213,11 +214,18 @@ public class TaskService {
     @Transactional
     public TaskNode updatePrompt(Long taskId, PromptUpdateRequest request) {
         GenerationTask task = requireTask(taskId);
-        if (request == null || request.prompt() == null || request.prompt().isBlank()) {
+        if (request == null) {
+            throw new BadRequestException("请求不能为空");
+        }
+        // 仅保存生成参数（切换模型等）时允许不传提示词，沿用已有提示词；
+        // 需要重新生成时提示词仍不能为空
+        boolean keepPrompt = request.prompt() == null || request.prompt().isBlank();
+        boolean regenerate = request.regenerate() == null || request.regenerate();
+        if (keepPrompt && regenerate) {
             throw new BadRequestException("提示词不能为空");
         }
-        if (request.prompt().length() > MAX_PROMPT_LENGTH) {
-            throw new BadRequestException("提示词不能超过 2000 字");
+        if (!keepPrompt && request.prompt().length() > MAX_PROMPT_LENGTH) {
+            throw new BadRequestException("提示词不能超过 " + MAX_PROMPT_LENGTH + " 字");
         }
         LocalDateTime now = LocalDateTime.now();
         String requested = request.model() == null || request.model().isBlank()
@@ -225,10 +233,12 @@ public class TaskService {
         ModelCatalog.ResolvedModel video = modelCatalog.resolve(ModelCatalog.Capability.VIDEO, requested);
         LambdaUpdateWrapper<GenerationTask> update = Wrappers.<GenerationTask>lambdaUpdate()
                 .eq(GenerationTask::getId, taskId)
-                .set(GenerationTask::getPrompt, request.prompt().trim())
                 .set(GenerationTask::getModel, video.modelId())
                 .set(GenerationTask::getProvider, video.providerKey())
                 .set(GenerationTask::getUpdatedAt, now);
+        if (!keepPrompt) {
+            update.set(GenerationTask::getPrompt, request.prompt().trim());
+        }
         if (request.ratio() != null && !request.ratio().isBlank()) {
             update.set(GenerationTask::getRatio, normalizeRatio(request.ratio(), video));
         }
@@ -240,8 +250,10 @@ public class TaskService {
                 normalizeResolution(request.resolution() == null || request.resolution().isBlank()
                         ? task.getResolution() : request.resolution(), video));
         taskMapper.update(null, update);
-        recordPrompt(task.getWorkspaceId(), taskId, request.prompt());
-        if (request.regenerate() == null || request.regenerate()) {
+        if (!keepPrompt) {
+            recordPrompt(task.getWorkspaceId(), taskId, request.prompt());
+        }
+        if (regenerate) {
             resetForRegenerate(taskId);
         }
         broadcastTask("node.updated", taskId);
@@ -516,7 +528,7 @@ public class TaskService {
             int number = newEdge ? refs.size() + 1 : refs.indexOf(ref) + 1;
             String annotated = annotateImageReference(prompt, number, image, request.description());
             if (annotated.length() > MAX_PROMPT_LENGTH) {
-                throw new BadRequestException("添加参考图说明后提示词不能超过 2000 字");
+                throw new BadRequestException("添加参考图说明后提示词不能超过 " + MAX_PROMPT_LENGTH + " 字");
             }
             promptChanged = !annotated.equals(prompt);
             prompt = annotated;
